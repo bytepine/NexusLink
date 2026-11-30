@@ -27,12 +27,12 @@ def test_allowed_verbs_cover_common_prefixes():
         assert verb in ALLOWED_FIRST_VERBS
 
 
-def test_scan_finds_core_and_integration_modules():
+def test_scan_finds_runtime_and_editor_modules():
     files = _scan_capability_cpp_files()
     joined = "\n".join(p.as_posix() for p in files)
     assert "Source/NexusLink/" in joined
     assert "Source/NexusLinkEditor/" in joined
-    assert "Source/NexusLinkNiagaraEditor/" in joined
+    assert any(p.name == "NexusGetAssetNiagaraSystemCapability.cpp" for p in files)
 
 
 def test_live_tree_passes():

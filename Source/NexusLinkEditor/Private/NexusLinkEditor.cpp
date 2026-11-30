@@ -1,6 +1,18 @@
 // Copyright byteyang. All Rights Reserved.
 
 #include "NexusLinkEditor.h"
+#include "NexusLink.h"
+#include "Utils/NexusEditorDomainTools.h"
+#if WITH_NEXUS_COMMON_UI_DEBUGGING
+#include "Utils/NexusCommonUIDiagnostics.h"
+#endif
+#if WITH_NIAGARA
+#include "Utils/NexusIndependentNiagara.h"
+#include "Utils/NexusNiagaraEditorTools.h"
+#endif
+#if WITH_PCG
+#include "Utils/NexusIndependentPCG.h"
+#endif
 #include "Utils/NexusEditorControlServices.h"
 #include "NexusEditorServices.h"
 #include "NexusLinkSettings.h"
@@ -22,6 +34,17 @@
 #include "Utils/NexusVersionCompat.h"
 
 #define LOCTEXT_NAMESPACE "FNexusLinkEditorModule"
+
+#if WITH_PCG
+void NexusInstallPCGStructure();
+void NexusRemovePCGStructure();
+void NexusInstallPCGGraphView();
+void NexusRemovePCGGraphView();
+#endif
+
+#if WITH_NEXUS_COMMON_UI_DEBUGGING
+static FDelegateHandle GNexusCommonUIStopHandle;
+#endif
 
 #if NX_UE_HAS_FTSTICKER
 using FNexusEditorTicker = FTSTicker;
@@ -54,6 +77,20 @@ void FNexusLinkEditorModule::StartupModule()
 	NexusInstallPackageLedgerHooks();
 	NexusInstallPortUtilsHooks();
 	NexusInstallAssetEditorUtilsHooks();
+
+#if WITH_NEXUS_COMMON_UI_DEBUGGING
+	GNexusCommonUIStopHandle = FNexusLinkModule::OnServerStopped.AddStatic(&FNexusCommonUIDiagnostics::Shutdown);
+#endif
+#if WITH_NIAGARA
+	FNexusEditorDomainTools::Niagara = &FNexusIndependentNiagara::Niagara;
+	FNexusEditorDomainTools::NiagaraSchema = &FNexusNiagaraEditorTools::InputSchema;
+#endif
+#if WITH_PCG
+	NexusInstallPCGStructure();
+	NexusInstallPCGGraphView();
+	FNexusEditorDomainTools::PCG = &FNexusIndependentPCG::PCG;
+	FNexusEditorDomainTools::ExecutePCG = &FNexusIndependentPCG::ExecutePCG;
+#endif
 
 	// 服务器启停通知钩子：状态栏是本模块专属 UI
 	FNexusEditorServices::NotifyServerStarted = [](int32 McpPort, int32 WsPort)
@@ -89,6 +126,20 @@ void FNexusLinkEditorModule::StartupModule()
 
 void FNexusLinkEditorModule::ShutdownModule()
 {
+#if WITH_NEXUS_COMMON_UI_DEBUGGING
+	FNexusLinkModule::OnServerStopped.Remove(GNexusCommonUIStopHandle);
+	FNexusCommonUIDiagnostics::Shutdown();
+#endif
+#if WITH_NIAGARA
+	FNexusEditorDomainTools::Niagara = nullptr;
+	FNexusEditorDomainTools::NiagaraSchema = nullptr;
+#endif
+#if WITH_PCG
+	NexusRemovePCGGraphView();
+	NexusRemovePCGStructure();
+	FNexusEditorDomainTools::PCG = nullptr;
+	FNexusEditorDomainTools::ExecutePCG = nullptr;
+#endif
 	NexusShutdownEditorTransactionHooks();
 	FNexusEditorServices::SaveMapPackage = [](UWorld*, const FString&) { return false; };
 	FNexusEditorControlServices::Shutdown();

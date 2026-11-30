@@ -19,6 +19,7 @@
 - 普通蓝图、Widget 蓝图和动画蓝图共用图表摘要实现。`GetAssetBlueprint` 直接使用当前页变量和函数的源数据，按名称读取图时只收集一次图列表。GameplayAbility 的实例化策略和网络执行策略通过 UE 枚举反射读写。
 - Texture、SoundWave、Font、CommonButtonStyle 和 CommonTextStyle 的 `SetProperty` 共用属性路径校验和写入结果处理。成功时返回 `PropertyPath`，旧值和实际新值的文本非空时分别返回 `OldValue`、`NewValue`。
 - 两种模式的 MCP 握手和代理连接提示已精简。领域参数可按需发现。握手提示在复现或验证前先开启观测。GAS 激活工具提示先在权威端开始捕获，单凭本地受理时结论仍为未确认。
+- Niagara、PCG、GAS 等引擎集成归入 `NexusLink` 和 `NexusLinkEditor` 两个模块。源码按项目启用的引擎插件编译。切换引擎插件后需要重新编译，再启动编辑器。
 
 ### Fixed
 
@@ -30,7 +31,6 @@
 - 蓝图图表摘要和 `GraphType` 过滤正确识别宏、动画状态、过渡和 Conduit。图编辑检查只读图并保护必需节点。`SetNode` 的引脚校验失败时保留原有布局和注释。引脚默认值按图 Schema 校验。删除复合节点会一并清理其子图。预览删除关卡蓝图事件节点时保留 Actor 上的委托绑定。结构预览与验证写入接受源蓝图的完整 `GraphPath`。
 - 动画蓝图工具支持按资产相对路径读写嵌套图。短名匹配多张图时会报错，可用 `GetEditorGraph` 返回的完整 `GraphPath` 指定目标。动画播放器拒绝类型不匹配的资产。删除状态或过渡时保留仍被引用的规则图，并清理随过渡删除的自定义混合图。
 - `GetAssetStateTree` 返回外部链接状态的类型 `LinkedAsset`，并按 GUID 读取改名后转移目标的当前名称。`AddTransition` 在源状态完成时跳转到指定状态。状态、任务、进入条件和转移的增删支持撤销和失败批次回滚。新增任务和条件按声明类型初始化实例数据，遵循资产 Schema 对节点类型、进入条件和单任务槽的限制。按名称操作已有状态时要求名称在树内唯一。
-- 安装一个 NexusLink 即可在启动时按项目启用的引擎插件加载工具。Niagara、PCG、GAS 等集成随主插件提供。
 - Control Rig Sequencer 按名称读写控件时使用项目已启用的 `ControlRig`。缺少该集成时，动作发现与执行均说明所需插件。
 - 修复 GameplayAbility 专用蓝图重设父类时，预检误拒合法派生父类的问题。
 - 缺少 EditorScriptingUtilities 时 NexusLink 可正常加载。UE 4 项目的 LOD、凸包碰撞和网格 Actor 合并操作仅在该引擎插件可用时调用它。

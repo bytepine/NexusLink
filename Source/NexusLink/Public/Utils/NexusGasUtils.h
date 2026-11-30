@@ -20,7 +20,7 @@ class UAttributeSet;
  * GAS 资产与运行时的共享序列化工具。
  * 仅在 WITH_GAS=1 时编译，所有方法均为 static。
  */
-class NEXUSLINKGAMEPLAYABILITIES_API FNexusGasUtils final
+class NEXUSLINK_API FNexusGasUtils final
 {
 public:
 	FNexusGasUtils() = delete;

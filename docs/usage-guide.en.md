@@ -204,7 +204,7 @@ For Blueprint Lua binding or runtime Lua debugging, install [NexusLinkExt](https
 
 HotReloadRuntimeLua requires UnLua 2.x. EvalRuntimeLua and DofileRuntimeLua are disabled by default; manage their access in NexusLink dangerous-capability settings.
 
-The core modules are `NexusLink` (Runtime) and `NexusLinkEditor` (Editor). Engine plugins enabled in the project can also load their Runtime or Editor integrations. MCP runs in Editor/PIE, editor-hosted `-server`, and Development/DebugGame standalone Game/DS. Shipping excludes the server at compile time.
+The plugin has two modules, `NexusLink` (Runtime) and `NexusLinkEditor` (Editor). The engine plugins enabled in the project determine which optional capabilities are compiled. MCP runs in Editor/PIE, editor-hosted `-server`, and Development/DebugGame standalone Game/DS. Shipping excludes the server at compile time.
 
 Shipping module startup/shutdown install no MCP log capture, console commands, or initialization callbacks; they do not read/write authentication tokens, normalize token settings, or enumerate adapters. Extensions do not read instruction files either. Enable arguments cannot start MCP in Shipping.
 
@@ -286,7 +286,7 @@ Preferences dangerous-access mode itself stays unchanged. A panel checkbox is a 
 <a id="241-独立-game--ds-mcp-debug-清单"></a>
 ### 2.4.1 Standalone Game / DS debugging checklist
 
-Development/DebugGame standalone Game loads `NexusLink` and the Runtime integrations enabled for the target. `ControlPie`, `GetEditorContext`, and `SearchAsset` are editor tools. The following Runtime tools are available for diagnostics.
+Development/DebugGame standalone Game loads `NexusLink`, which contains the Runtime integrations enabled in that build. `ControlPie`, `GetEditorContext`, and `SearchAsset` are editor tools. The following Runtime tools are available for diagnostics.
 
 Dedicated Servers also support runtime logs, Actors, animation, AI, and GAS, but have no viewport or UMG. They cannot use panel, viewport screenshots, or Widget tools; check status with NexusLink.Mcp status.
 
@@ -626,13 +626,13 @@ CallCapability.Calls[] with at least two entries defers automatic compilation/sa
 
 ### GAS / Niagara and other capabilities are missing
 
-Enable the engine plugin you need, such as `GameplayAbilities` or `Niagara`, under **Edit → Plugins**. Restart the editor and use `SearchCapabilities` to find its tools. NexusLink checks which plugins the host actually enabled. The engine version and build target determine which tools are available.
+Enable the engine plugin you need, such as `GameplayAbilities` or `Niagara`, under **Edit → Plugins** and save the project configuration. Rebuild the project, start the editor, and use `SearchCapabilities` to find its tools. Availability depends on the engine version and build target. A precompiled NexusLink binary requires the project to enable the engine plugins it links against. Rebuild NexusLink from source if the project's enabled plugins change.
 
-When upgrading from a release with separate integrations, remove their entries (such as `NexusLinkNiagara`) from the `.uproject` and their old directories from the project's `Plugins/` folder before installing the new `NexusLink/` directory. Keep your engine plugin settings and any third-party `NexusLinkExt` installation. If an engine plugin was enabled only through an old integration, enable that engine plugin in the project to keep its tools.
+When upgrading, replace the old `NexusLink/` directory with the one from the new package so the build uses the current source and binaries. If upgrading from a version with separate integration plugins, also remove their entries (such as `NexusLinkNiagara`) from the `.uproject` and their directories from the project's `Plugins/` folder. Keep any third-party `NexusLinkExt` installation. If an engine plugin was enabled only through an old integration, enable it in the project before rebuilding with the new source.
 
 ### ExecPython reports Python plugin module not loaded
 
-Besides compile-time WITH_NEXUS_PYTHON, the host must **enable** Python Editor Script Plugin under Edit → Plugins → Scripting, then restart. ExecPython and ExecCommand are **disabled by default**. Choose Confirm every call or Custom enablement and check the capability, or launch with -NexusEnableDangerousCaps. Confirm mode additionally requires Reason and editor approval. Before writing cross-version Python, use default-enabled read-only GetPythonApi to inspect current unreal.* signatures instead of assuming remembered 5.x APIs.
+`ExecPython` requires the project to enable **Edit → Plugins → Scripting → Python Editor Script Plugin** at build time. After enabling it, rebuild the project and start the editor. ExecPython and ExecCommand are **disabled by default**. Choose Confirm every call or Custom enablement and check the capability, or launch with -NexusEnableDangerousCaps. Confirm mode additionally requires Reason and editor approval. Before writing cross-version Python, use default-enabled read-only GetPythonApi to inspect current unreal.* signatures instead of assuming remembered 5.x APIs.
 
 UE 5.6+ distinguishes configured-but-not-enabled from enabled-but-not-initialized states. Errors indicate whether to enable it in Project Settings or wait for startup before retrying.
 

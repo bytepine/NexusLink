@@ -199,7 +199,7 @@ Rider / Desktop 远程列表每行：`192.168.1.30:45000` 或 `192.168.1.30:4500
 
 `HotReloadRuntimeLua` 需要 UnLua 2.x。`EvalRuntimeLua`、`DofileRuntimeLua` 默认禁用，访问模式统一在 NexusLink 的危险 Capability 设置中管理。
 
-基础模块为 `NexusLink`（Runtime）和 `NexusLinkEditor`（Editor）。项目启用的引擎插件还可加载对应的 Runtime 或 Editor 集成。MCP 可在 Editor / PIE、编辑器托管的 `-server` 和 Development/DebugGame 独立 Game/DS 中运行。Shipping 构建在编译时剔除服务器。
+插件包含 `NexusLink`（Runtime）和 `NexusLinkEditor`（Editor）两个模块。项目启用的引擎插件决定编译哪些可选能力。MCP 可在 Editor / PIE、编辑器托管的 `-server` 和 Development/DebugGame 独立 Game/DS 中运行。Shipping 构建在编译时剔除服务器。
 
 Shipping 中模块启动与退出不安装 MCP 日志捕获、控制台命令或初始化回调，不读写鉴权 token、不整理 token 配置、不枚举网卡；扩展插件也不读取指引文件。即使传入启用参数，也不会启动 MCP。
 
@@ -280,7 +280,7 @@ C++ 可包含 `NexusLinkSettings.h` 并调用 `UNexusLinkSettings::IsMcpEnabled(
 
 ### 2.4.1 独立 Game / DS MCP debug 清单
 
-Development/DebugGame 独立 Game 加载 `NexusLink` 及目标启用的 Runtime 集成。`ControlPie`、`GetEditorContext` 和 `SearchAsset` 等工具限编辑器使用。下表列出现场排查可用的 Runtime 工具。
+Development/DebugGame 独立 Game 加载 `NexusLink`，其中包含本次构建启用的 Runtime 集成。`ControlPie`、`GetEditorContext` 和 `SearchAsset` 等工具限编辑器使用。下表列出现场排查可用的 Runtime 工具。
 
 Dedicated Server 同样可使用 Runtime Capability 调试日志、Actor、动画 / AI / GAS 等运行时内容，但没有视口和 UMG：不能使用 `panel`、视口截图或 Widget 工具，状态检查用 `NexusLink.Mcp status`。
 
@@ -619,13 +619,13 @@ StateTree 的 `AddTransition` 要求源、目标状态名在树内分别唯一�
 
 ### MCP 搜不到 GAS / Niagara 等能力
 
-在 **编辑 → 插件** 中启用所需的引擎插件（如 `GameplayAbilities` 或 `Niagara`），重启编辑器后用 `SearchCapabilities` 查询对应工具。NexusLink 根据当前宿主实际启用的插件加载工具，版本和构建目标决定可用范围。
+在 **编辑 → 插件** 中启用所需的引擎插件（如 `GameplayAbilities` 或 `Niagara`），保存项目配置。重新编译项目并启动编辑器后，用 `SearchCapabilities` 查询对应工具。可用范围取决于引擎版本和构建目标。若使用预编译的 NexusLink 二进制，项目需要启用该二进制链接的引擎插件。项目插件配置变化时，用当前配置从源码重建 NexusLink。
 
-从拆分插件的版本升级时，先移除 `.uproject` 中原有的独立集成条目（如 `NexusLinkNiagara`），清理项目 `Plugins/` 中对应的旧集成目录，再安装新的 `NexusLink/`。保留引擎插件的开关，以及项目在用的第三方扩展 `NexusLinkExt`。如果某个引擎插件以前只由旧集成间接启用，请在项目中启用该引擎插件，以继续使用对应工具。
+升级时先用新包的 `NexusLink/` 替换旧目录，避免旧源码和二进制混入构建。从独立集成插件版本升级时，还需移除 `.uproject` 中的旧条目（如 `NexusLinkNiagara`）及 `Plugins/` 中对应的目录。保留项目在用的第三方扩展 `NexusLinkExt`。如果某个引擎插件以前只由旧集成间接启用，请在项目中启用它，再用新源码重新编译项目。
 
 ### `ExecPython` 报 Python plugin module not loaded
 
-`ExecPython`（编译时才包含 `WITH_NEXUS_PYTHON`）还需要工程**启用** Python Editor Script Plugin：**Edit → Plugins → Scripting → Python Editor Script Plugin** 勾选后重启。该 cap 与 `ExecCommand` 一样**默认禁用**，须把访问模式改为「每次手动确认」或「自定义开启」并勾选对应 cap，或用 `-NexusEnableDangerousCaps` 启动。Confirm 模式还须传 `Reason`，由编辑器弹窗批准本次请求。跨版本写 Python 前先用只读 `GetPythonApi`（默认开）核对当前引擎的 `unreal.*` 签名，不要凭记忆套 5.x API。
+`ExecPython` 需要项目在编译时启用 **Edit → Plugins → Scripting → Python Editor Script Plugin**。启用后重新编译项目，再启动编辑器。该 cap 与 `ExecCommand` 一样**默认禁用**，须把访问模式改为「每次手动确认」或「自定义开启」并勾选对应 cap，或用 `-NexusEnableDangerousCaps` 启动。Confirm 模式还须传 `Reason`，由编辑器弹窗批准本次请求。跨版本写 Python 前先用只读 `GetPythonApi`（默认开）核对当前引擎的 `unreal.*` 签名，不要凭记忆套 5.x API。
 
 UE 5.6+ 还会区分「已配置未启用」与「已启用未初始化」两种中间态，报错文案会直接说明该去 Project Settings 打开还是等编辑器启动完再重试。
 

@@ -14,7 +14,7 @@ struct FNiagaraEmitterHandle;
 class FJsonObject;
 
 /** Niagara 发射器图 / 模块栈辅助（Editor-only）。不调用 NiagaraEditor 未导出的 StackGraphUtilities。 */
-class NEXUSLINKNIAGARAEDITOR_API FNexusNiagaraGraphUtils
+class NEXUSLINKEDITOR_API FNexusNiagaraGraphUtils
 {
 public:
 	/** 空白发射器（无默认模块/Renderer），Outer 一般为 TransientPackage。 */

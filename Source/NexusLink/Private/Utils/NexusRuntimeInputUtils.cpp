@@ -15,10 +15,58 @@
 #include "InputKeyEventArgs.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #endif
+#if WITH_ENHANCED_INPUT && NX_UE_HAS_CONTINUOUS_INPUT_INJECTION
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+
+static UEnhancedInputLocalPlayerSubsystem* NexusEnhancedInput(ULocalPlayer* Player)
+{
+	return Player ? Player->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+}
+
+static UObject* NexusResolveInputAction(ULocalPlayer* Player, const FString& Path, const FVector& Value, FString& Error)
+{
+	const auto* Subsystem = NexusEnhancedInput(Player);
+	auto* Action = LoadObject<UInputAction>(nullptr, *Path);
+	if (!Subsystem || !Action || Subsystem->HasContinuousInputInjectionForAction(Action))
+	{
+		Error = TEXT("InputAction unavailable or already injected by another source");
+		return nullptr;
+	}
+	const int32 Dimensions = FMath::Max(1, static_cast<int32>(Action->ValueType));
+	if ((Dimensions < 3 && Value.Z != 0) || (Dimensions < 2 && Value.Y != 0))
+	{
+		Error = TEXT("Input value dimensions exceed InputAction type");
+		return nullptr;
+	}
+	return Action;
+}
+
+FNexusRuntimeInputUtils::FResolveAction FNexusRuntimeInputUtils::ResolveAction = &NexusResolveInputAction;
+FNexusRuntimeInputUtils::FStartAction FNexusRuntimeInputUtils::StartAction = [](ULocalPlayer* Player, UObject* Object, const FVector& Value)
+{
+	if (auto* Subsystem = NexusEnhancedInput(Player))
+	{
+		const auto* Action = CastChecked<UInputAction>(Object);
+		Subsystem->StartContinuousInputInjectionForAction(Action, FInputActionValue(Action->ValueType, Value), {}, {});
+	}
+};
+FNexusRuntimeInputUtils::FStopAction FNexusRuntimeInputUtils::StopAction = [](ULocalPlayer* Player, UObject* Object)
+{
+	if (auto* Subsystem = NexusEnhancedInput(Player))
+		Subsystem->StopContinuousInputInjectionForAction(CastChecked<UInputAction>(Object));
+};
+FNexusRuntimeInputUtils::FIsActionActive FNexusRuntimeInputUtils::IsActionActive = [](ULocalPlayer* Player, UObject* Object)
+{
+	const auto* Subsystem = NexusEnhancedInput(Player);
+	return Subsystem && Subsystem->HasContinuousInputInjectionForAction(CastChecked<UInputAction>(Object));
+};
+#else
 FNexusRuntimeInputUtils::FResolveAction FNexusRuntimeInputUtils::ResolveAction;
 FNexusRuntimeInputUtils::FStartAction FNexusRuntimeInputUtils::StartAction;
 FNexusRuntimeInputUtils::FStopAction FNexusRuntimeInputUtils::StopAction;
 FNexusRuntimeInputUtils::FIsActionActive FNexusRuntimeInputUtils::IsActionActive;
+#endif
 
 struct FNexusHeldInput final
 {
@@ -187,7 +235,7 @@ FCapabilityResult FNexusRuntimeInputUtils::Apply(const TSharedPtr<FJsonObject>& 
 			}
 			else
 			{
-				if (!ResolveAction) { Error = TEXT("InputAction injection requires the NexusLink EnhancedInput extension and UE5.7+"); return; }
+				if (!ResolveAction) { Error = TEXT("InputAction injection requires the EnhancedInput engine plugin and UE5.7+"); return; }
 				Input.InputAction = ResolveAction(Player, ActionPath, Input.Value, Error);
 				if (!Input.InputAction.IsValid()) return;
 				Input.Identity = Input.InputAction->GetPathName();

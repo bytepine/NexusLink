@@ -34,7 +34,7 @@ def test_zip_excludes_tools_and_preserves_plugin_files(tmp_path):
     (legacy / "NexusLinkNiagara.uplugin").write_text("{}", encoding="utf-8")
     for relative in (
         "Source/NexusLink/NexusLink.Build.cs",
-        "Source/NexusLinkNiagara/NexusLinkNiagara.Build.cs",
+        "Source/NexusLinkEditor/NexusLinkEditor.Build.cs",
         "Source/NexusLink/Private/Tools/NexusMcpToolCallCapability.cpp",
         "Resources/ProxyConfig.json",
     ):
@@ -60,7 +60,7 @@ def test_zip_excludes_tools_and_preserves_plugin_files(tmp_path):
         assert set(result.namelist()) == {
             "NexusLink/NexusLink.uplugin",
             "NexusLink/Source/NexusLink/NexusLink.Build.cs",
-            "NexusLink/Source/NexusLinkNiagara/NexusLinkNiagara.Build.cs",
+            "NexusLink/Source/NexusLinkEditor/NexusLinkEditor.Build.cs",
             "NexusLink/Source/NexusLink/Private/Tools/NexusMcpToolCallCapability.cpp",
             "NexusLink/Resources/ProxyConfig.json",
         }
@@ -72,22 +72,17 @@ def test_is_lfs_pointer_true(tmp_path):
     assert is_lfs_pointer(str(p)) is True
 
 
-def test_integrations_ship_as_modules_in_one_plugin():
+def test_plugin_has_one_runtime_and_one_editor_module():
     root = Path(__file__).resolve().parents[2]
     descriptor = json.loads((root / "NexusLink.uplugin").read_text(encoding="utf-8"))
     modules = {module["Name"]: module for module in descriptor["Modules"]}
     source_modules = {path.parent.name for path in (root / "Source").glob("*/*.Build.cs")}
-    assert modules.keys() == source_modules
-    integrations = source_modules - {"NexusLink", "NexusLinkEditor"}
-    assert {"NexusLinkNiagara", "NexusLinkNiagaraEditor"} <= integrations
-    for name in integrations:
-        assert modules[name]["LoadingPhase"] == "None", name
-        assert modules[name]["Type"] == ("Editor" if name.endswith("Editor") else "Runtime"), name
+    assert modules.keys() == source_modules == {"NexusLink", "NexusLinkEditor"}
+    assert modules["NexusLink"]["Type"] == "Runtime"
+    assert modules["NexusLinkEditor"]["Type"] == "Editor"
+    assert all(module["LoadingPhase"] == "Default" for module in modules.values())
     references = {ref["Name"]: ref for ref in descriptor["Plugins"]}
-    for name in integrations:
-        host = name.removeprefix("NexusLink").removesuffix("Editor")
-        if host == "GeometryCollection":
-            host = "GeometryCollectionPlugin"
+    for host in ("GameplayAbilities", "Niagara", "PCG"):
         assert references[host]["Optional"] and not references[host]["Enabled"], host
 
 

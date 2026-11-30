@@ -48,6 +48,11 @@ public class NexusLink : ModuleRules
 		{
 			PrivateDependencyModuleNames.Add("SlateRHIRenderer");
 		}
+
+		// Runtime 只链接这三个集成的运行时 SDK，Editor SDK 由 NexusLinkEditor 链接。
+		NexusLinkOptionalPlugins.ConfigureIntegration(this, Target, "WITH_GAS", false);
+		NexusLinkOptionalPlugins.ConfigureIntegration(this, Target, "WITH_NIAGARA", false);
+		NexusLinkOptionalPlugins.ConfigureIntegration(this, Target, "WITH_ENHANCED_INPUT", false);
 	}
 }
 
@@ -182,13 +187,7 @@ public static class NexusLinkOptionalPlugins
 	}
 
 	public static bool ConfigureIntegration(ModuleRules Module, ReadOnlyTargetRules Target,
-		OptionalPluginConfig Config, bool bEditor)
-	{
-		return ConfigureIntegration(Module, Target, Config, bEditor, false);
-	}
-
-	public static bool ConfigureIntegration(ModuleRules Module, ReadOnlyTargetRules Target,
-		OptionalPluginConfig Config, bool bEditor, bool bRequireEnabledHost, bool bLinkModules = true)
+		OptionalPluginConfig Config, bool bEditor, bool bLinkModules = true)
 	{
 		var Project = Target.ProjectFile == null ? null : ProjectDescriptor.FromFile(Target.ProjectFile);
 		var PluginsByName = GetAvailablePlugins(Module, Target, Project);
@@ -201,16 +200,14 @@ public static class NexusLinkOptionalPlugins
 		bool bHasHost = Providers.Any(Info => HostNames.Contains(Info.Name) && Info.Descriptor.SupportsTargetPlatform(Target.Platform));
 		bool bSdkSupportsTarget = Providers.Where(Info => Info.Descriptor.Modules != null).SelectMany(Info => Info.Descriptor.Modules)
 			.Where(Entry => Modules.Contains(Entry.Name)).All(Entry => IsCompiledForTarget(Entry, Target));
-		// 模块化 Editor 的同一套 DLL 可以在不同项目间复用；Game 必须只链接宿主实际启用的插件。
-		bool bEditorDll = Target.Type == TargetType.Editor && Target.LinkType == TargetLinkType.Modular;
-		if (!bHasHost || !bSdkSupportsTarget || ((!bEditorDll || bRequireEnabledHost)
-			&& !IsIntegrationEnabledForTarget(HostNames, Target, Project, PluginsByName)))
+		// 核心 DLL 直接引用集成 SDK，必须按当前目标启用的插件决定依赖。
+		if (!bHasHost || !bSdkSupportsTarget || !IsIntegrationEnabledForTarget(HostNames, Target, Project, PluginsByName))
 		{
 			Module.PrivateDefinitions.Add(Config.Define + "=0");
 			return false;
 		}
 		var SearchDirs = Providers.Select(Info => Info.Directory.FullName).ToList();
-		return Apply(Module, Target, Config, SearchDirs, Target.ProjectFile?.Directory.FullName, bEditor,
+		return Apply(Module, Target, Config, SearchDirs, null, bEditor,
 			bDefineMacro: true, bDeclaredDependency: true, bLinkModules: bLinkModules);
 	}
 
@@ -232,8 +229,8 @@ public static class NexusLinkOptionalPlugins
 #else
 		var EngineDir = new DirectoryReference(Module.EngineDirectory);
 #endif
-		var Available = Plugins.ReadAvailablePlugins(EngineDir,
-			Target.ProjectFile?.Directory, Project?.AdditionalPluginDirectories);
+		var Available = Plugins.ReadAvailablePlugins(EngineDir, DirectoryReference.FromFile(Target.ProjectFile),
+			Project == null ? null : Project.AdditionalPluginDirectories);
 #if UE_5_1_OR_LATER
 		return Plugins.FilterPlugins(Available).Select(Set => Set.ChoiceVersion).Where(Info => Info != null)
 			.ToDictionary(Info => Info.Name, System.StringComparer.OrdinalIgnoreCase);

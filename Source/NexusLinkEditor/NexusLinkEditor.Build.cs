@@ -19,6 +19,25 @@ public class NexusLinkEditor : ModuleRules
 		// #include 它们；加一条 PrivateIncludePaths 而不是搬到 Public，缩小编辑器面暴露的表面积。
 		PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "NexusLink", "Private"));
 
+		foreach (var Config in NexusLinkOptionalPlugins.BuildFullTable())
+			NexusLinkOptionalPlugins.ConfigureIntegration(this, Target, Config, true);
+
+		var CommonUIDiagnostics = NexusLinkOptionalPlugins.Opt(new[] { "CommonUI.uplugin" },
+			"WITH_NEXUS_COMMON_UI_DEBUGGING", "NEXUS_COMMON_UI_DEBUGGING", 5, 9, rt: new[] { "CommonUIDebugging" });
+		NexusLinkOptionalPlugins.ConfigureIntegration(this, Target, CommonUIDiagnostics, false);
+
+		var SemanticSearch = NexusLinkOptionalPlugins.Opt(new[] { "SemanticSearch.uplugin" },
+			"WITH_NEXUS_SEMANTIC_SEARCH", "NEXUS_SEMANTIC_SEARCH", 5, 8, rt: new[] { "SemanticSearch" });
+		if (NexusLinkOptionalPlugins.ConfigureIntegration(this, Target, SemanticSearch, false))
+			PrivateDependencyModuleNames.Add("DerivedDataCache");
+
+		if (PrivateDependencyModuleNames.Contains("PCGEditor"))
+		{
+			if (!NexusLinkOptionalPlugins.MeetsMinEngineVersion(Target, 5, 5))
+				PrivateDependencyModuleNames.Add("StructUtils");
+			if (NexusLinkOptionalPlugins.MeetsMinEngineVersion(Target, 5, 7))
+				PrivateDependencyModuleNames.Add("AssetDefinition");
+		}
 	}
 
 	public static void AddStandardDependencies(ModuleRules Module, ReadOnlyTargetRules Target)
