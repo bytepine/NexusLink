@@ -36,6 +36,7 @@
 - 缺少 EditorScriptingUtilities 时 NexusLink 可正常加载。UE 4 项目的 LOD、凸包碰撞和网格 Actor 合并操作仅在该引擎插件可用时调用它。
 - 结构化结果和有输出契约的结果在压缩、校验后提供等价的 JSON 文本块。两种工具列表模式均引导客户端按任务选择 section、属性及筛选后的分页。
 - 修复 HTTP `/stream` 通知构造空响应时的编译错误，保持 `202 Accepted` 和空响应体。
+- `ManageAssetUserWidget/SetProperty` 与属性预览/验证支持经 `Widget->Slot` 编辑同 `WidgetTree` 下控件的 `PanelSlot` 字段，拒绝沿对象引用修改外部共享资产，并在写入前记录 `Slot` 事务、写入后同步刷新控件属性与蓝图脏标记。
 
 ## [2.3.7] - 2026-11-19
 
