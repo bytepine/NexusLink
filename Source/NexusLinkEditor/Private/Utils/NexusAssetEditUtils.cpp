@@ -16,6 +16,7 @@
 #include "WidgetBlueprint.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Widget.h"
+#include "Components/PanelSlot.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "JsonObjectConverter.h"
@@ -154,8 +155,18 @@ static bool ResolveEditProperty(UObject* Asset, const FString& Capability, const
 			else if (FObjectPropertyBase* ObjectProperty = CastField<FObjectPropertyBase>(Resolved.Property))
 			{
 				UObject* Subobject = ObjectProperty->GetObjectPropertyValue(Resolved.Value);
-				// 只允许目标 CDO/Widget 自己持有的子对象，禁止沿资产引用修改外部对象。
-				if (!Subobject || !Subobject->IsIn(RootOwner))
+				// 只允许目标 CDO/Widget 自己持有的子对象（以及同 WidgetTree 下控件自身的 PanelSlot），禁止沿资产引用修改外部对象。
+				bool bOwnedByTarget = Subobject && Subobject->IsIn(RootOwner);
+				if (!bOwnedByTarget && Subobject && Capability == TEXT("ManageAssetUserWidget"))
+				{
+					UWidgetBlueprint* WidgetBP = Cast<UWidgetBlueprint>(Asset);
+					UWidget* RootWidget = Cast<UWidget>(RootOwner);
+					if (WidgetBP && WidgetBP->WidgetTree && RootWidget && Subobject == RootWidget->Slot && Subobject->IsIn(WidgetBP->WidgetTree))
+					{
+						bOwnedByTarget = true;
+					}
+				}
+				if (!bOwnedByTarget)
 				{ Error = TEXT("Object traversal requires an owned subobject; null/external references are rejected"); return false; }
 				Resolved.Owner = Subobject;
 				Struct = Subobject->GetClass(); Container = Subobject;
@@ -387,6 +398,8 @@ void FNexusAssetEditUtils::Apply(UObject* Asset, const FString& Capability, cons
 		Resolved.Owner->SetFlags(RF_Transactional); Resolved.Owner->Modify();
 		if (UWidgetBlueprint* WidgetBP = Cast<UWidgetBlueprint>(Asset)) WidgetBP->WidgetTree->Modify();
 		Resolved.Property->CopyCompleteValue(Resolved.Value, Storage.GetObjAddress());
+		if (UWidget* EditedWidget = Cast<UWidget>(Resolved.Owner)) EditedWidget->SynchronizeProperties();
+		else if (UPanelSlot* EditedSlot = Cast<UPanelSlot>(Resolved.Owner)) EditedSlot->SynchronizeProperties();
 	}
 	Entry->SetBoolField(TEXT("bWritten"), true);
 	Entry->SetStringField(TEXT("NewValue"), Expected);
