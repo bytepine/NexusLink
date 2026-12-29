@@ -18,6 +18,7 @@
 #include "WidgetBlueprint.h"
 #include "Blueprint/WidgetTree.h"
 #include "Animation/WidgetAnimation.h"
+#include "Kismet2/BlueprintEditorUtils.h"
 #if NX_UE_HAS_WIDGET_BLUEPRINT_OPERATIONS
 #if NX_UE_HAS_WIDGET_BLUEPRINT_EDITOR_SUBSYSTEM
 #include "WidgetBlueprintEditorSubsystem.h"
@@ -29,11 +30,11 @@ using FNexusWidgetBlueprintOperations = FWidgetBlueprintOperationUtils;
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/NamedSlotInterface.h"
-#include "Kismet2/BlueprintEditorUtils.h"
 #endif
 #endif
 #include "Components/Widget.h"
 #include "Components/PanelWidget.h"
+#include "Components/PanelSlot.h"
 #include "NexusMcpTool.h"
 
 void FNexusManageAssetUserWidgetCapability::BuildDefinition(FNexusCapabilityDefinition& Out) const
@@ -432,15 +433,45 @@ static void HandleWBP_SetProperty(const TSharedPtr<FJsonObject>& Op, FNexusActio
 		Ctx.Entry->SetStringField(TEXT("Error"), FString::Printf(TEXT("Widget not found: %s"), *WidgetName));
 		return;
 	}
+	TArray<FString> Segments;
+	FNexusPropertyUtils::AppendPropertyPathSegments(PropPath, Segments);
+	FProperty* ResolvedProp = nullptr;
+	void* ResolvedPtr = nullptr;
+	UObject* ResolvedOwner = nullptr;
 	FString OldVal, ActualVal, PropErr;
-	WBP->WidgetTree->Modify();
-	Target->SetFlags(RF_Transactional);
-	Target->Modify();
-	if (!FNexusPropertyUtils::WritePropertyAndEcho(Target, { PropPath }, 0, Value, OldVal, ActualVal, PropErr))
+	if (!FNexusPropertyUtils::ResolvePropertyWrite(Target, Segments, 0, ResolvedProp, ResolvedPtr, PropErr, &ResolvedOwner) || !ResolvedProp || !ResolvedPtr)
 	{
 		Ctx.Entry->SetStringField(TEXT("Error"), PropErr);
 		return;
 	}
+	UObject* EffectiveOwner = ResolvedOwner ? ResolvedOwner : static_cast<UObject*>(Target);
+	const bool bOwnedSubobject = EffectiveOwner == Target
+		|| EffectiveOwner->IsIn(Target)
+		|| (EffectiveOwner == Target->Slot && EffectiveOwner->IsIn(WBP->WidgetTree));
+	if (!bOwnedSubobject)
+	{
+		Ctx.Entry->SetStringField(TEXT("Error"), TEXT("Object traversal requires an owned subobject or widget Slot; external references are rejected"));
+		return;
+	}
+	WBP->WidgetTree->Modify();
+	Target->SetFlags(RF_Transactional);
+	Target->Modify();
+	if (EffectiveOwner != Target)
+	{
+		EffectiveOwner->SetFlags(RF_Transactional);
+		EffectiveOwner->Modify();
+	}
+	if (!FNexusPropertyUtils::WriteResolvedPropertyAndEcho(EffectiveOwner, ResolvedProp, ResolvedPtr, Value, OldVal, ActualVal, PropErr))
+	{
+		Ctx.Entry->SetStringField(TEXT("Error"), PropErr);
+		return;
+	}
+	Target->SynchronizeProperties();
+	if (EffectiveOwner == Target->Slot)
+	{
+		Target->Slot->SynchronizeProperties();
+	}
+	FBlueprintEditorUtils::MarkBlueprintAsModified(WBP);
 	Ctx.Entry->SetStringField(TEXT("WidgetName"), WidgetName);
 	Ctx.Entry->SetStringField(TEXT("PropertyPath"), PropPath);
 	Ctx.Entry->SetStringField(TEXT("OldValue"), OldVal);
